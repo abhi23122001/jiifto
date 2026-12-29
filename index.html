@@ -1,11 +1,58 @@
-<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<!doctype html><html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
 <title>Jiifto · Content Studio</title>
-<style>
-body{background:#fcf6f5;color:#42262f;margin:0;min-height:100svh;display:grid;place-items:center;font:16px/1.6 system-ui}
-main{background:white;width:min(86vw,430px);box-sizing:border-box;padding:clamp(20px,6vw,40px);border:1px solid #eadbd9;border-radius:22px;box-shadow:0 24px 70px #7a1c3210}
-b{font:italic 48px Georgia;color:#7a1c32;letter-spacing:-2px}h1{font:34px Georgia;margin:24px 0 12px}
-p{color:#72565e;margin-bottom:26px}a{display:block;text-align:center;background:#7a1c32;color:white;text-decoration:none;border-radius:10px;font-weight:600;padding:14px}
-a:hover{background:#501325}small{display:block;margin-top:18px}
-</style></head><body><main><b>jiifto</b><h1>Content Studio</h1><p>Plan content, share drafts and review campaigns with your team.</p><a href="https://jiifto-content-studio.plumpsunbird512.chatgpt.site/">Open portal</a><small>New to the team? Choose <strong>Request access</strong> on the next screen. You can sign in after the owner approves your request.</small></main></body></html>
+<style>body{margin:0;background:#fcf6f5;color:#7a1c32;font:16px system-ui}main{max-width:360px;margin:14vh auto;background:white;padding:32px;border-radius:20px}b{font:italic 42px Georgia}iframe{display:block;border:0;width:100%;height:100dvh}</style>
+</head><body><main><b>jiifto</b><p id="loading" role="status">Opening Content Studio…</p><button hidden onclick="location.reload()">Retry</button></main>
+<script>
+(async function(){
+ const backend='https://jiifto-content-studio.plumpsunbird512.chatgpt.site'
+ const local=location.origin===backend
+ const key='jiifto:portal:v3'
+ let session=''
+ try{session=sessionStorage.getItem(key)||''}catch{}
+ function send(path,opts={}){
+ const headers=new Headers(opts.headers)
+ headers.set('X-Studio-Mode','tab')
+ if(session)headers.set('Authorization','Bearer '+session)
+ return fetch(backend+path,{...opts,headers,credentials:'omit',redirect:'error',cache:'no-store',signal:opts.signal||AbortSignal.timeout(20000)})
+ }
+ function remember(value){
+ session=value
+ try{if(value)sessionStorage.setItem(key,value);else sessionStorage.removeItem(key)}catch{}
+ }
+ window.studioRequest=async opts=>{
+ const res=await send('/api',opts)
+ const action=JSON.parse(opts.body).action
+ if(res.ok&&action==='login'){
+ const body=await res.clone().json()
+ if(!body.tabKey)throw Error('Sign-in failed')
+ remember(body.tabKey)
+ }else if(res.ok&&action==='logout'||res.status===401)remember('')
+ return res
+ }
+ try{
+ const r=await send(local?'/':'/github')
+ if(!r.ok)throw Error('Unavailable')
+ const doc=new DOMParser().parseFromString(await r.text(),'text/html')
+ const script=doc.querySelector('script')
+ if(!doc.querySelector('#app')||!script?.textContent.includes('window.studioRequest('))throw Error('Unexpected response')
+ const code=document.createElement('script')
+ code.textContent=script.textContent
+ script.remove()
+ document.head.replaceChildren(...doc.head.childNodes)
+ document.body.replaceChildren(...doc.body.childNodes)
+ document.body.append(code)
+ }catch{
+ if(!local){
+ const frame=document.createElement('iframe')
+ frame.src=backend+'/embed'
+ frame.title='Jiifto Content Studio'
+ document.body.replaceChildren(frame)
+ }else{
+ document.getElementById('loading').textContent='Unable to connect. Please retry.'
+ document.querySelector('button').hidden=false
+ }
+ }
+})()
+</script></body></html>
